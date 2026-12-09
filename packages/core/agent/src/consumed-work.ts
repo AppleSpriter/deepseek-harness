@@ -50,6 +50,9 @@ export interface ConsumedWorkFoldState extends ConsumedWork {
  * @returns whether the ending accounts for the input the turn took.
  */
 function accountsForClaim(reason: TurnEndReason): boolean {
+  // An unreadable ending (a cancelled turn stored without a reason) still
+  // accounts for the input the turn consumed.
+  if ((reason as TurnEndReason | null) === null) return true
   switch (reason.kind) {
     case 'completed':
       return false

@@ -26,7 +26,7 @@ import {
   errorChain,
   markAgentLoopRequest,
 } from '@deepseek-ai/dsh-llm'
-import { assertNever, deepFreeze } from '@deepseek-ai/dsh-util-values'
+import { deepFreeze } from '@deepseek-ai/dsh-util-values'
 import type { Scope } from '@deepseek-ai/dsh-scope'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { EpochHeader, RequestContext, Session, SessionId, SessionSeq, TurnEndReason, UserMessage } from '@deepseek-ai/dsh-session'
@@ -92,19 +92,33 @@ function requestProposal(header: EpochHeader): LlmCallConfig {
  */
 function abortedCancelCause(signal: AbortSignal): AgentCancelCause | undefined {
   if (!signal.aborted) return undefined
-  // `cancel()` is the only aborter of the signals this loop owns.
-  const cause = signal.reason as AgentCancelCause
-  switch (cause.kind) {
+  // `cancel()` is the only aborter of the signals this loop owns, but hosts
+  // may still pass a foreign reason (a bare string or an Error). Normalize it
+  // instead of throwing: this runs inside `catch`, where a throw would strand
+  // the turn ending and persist a `turn/end` without a reason.
+  const cause = signal.reason as AgentCancelCause | null
+  switch (cause?.kind) {
     case 'user':
     case 'parent':
     case 'disposed':
       return { kind: cause.kind }
     case 'hook':
       return { kind: 'hook', reason: cause.reason }
-    /* v8 ignore next -- cancel accepts the closed AgentCancelCause union */
     default:
-      return assertNever(cause)
+      return { kind: 'hook', reason: cancelCauseText(cause) }
   }
+}
+
+/**
+ * Render a foreign abort reason as the text a `hook` cause records.
+ * @param cause - the value the signal was aborted with.
+ * @returns human-readable text; never empty.
+ */
+function cancelCauseText(cause: unknown): string {
+  if (typeof cause === 'string' && cause.trim() !== '') return cause
+  if (cause instanceof Error && cause.message !== '') return cause.message
+  const rendered = (JSON.stringify(cause) as string | undefined) ?? String(cause)
+  return rendered === '' ? 'unknown cancel cause' : rendered
 }
 
 /** Drives one session through turn and step boundaries. */
@@ -406,8 +420,10 @@ export class ReactLoopAgent implements Agent {
       this.throwError(error)
     } finally {
       try {
-        // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
-        this.session.append('turn/end', { turn, reason: turnEnds! })
+        // Every exit assigns a turn ending, but never persist an unreadable
+        // one: `reason: null` makes every projection that reads
+        // `reason.kind` throw and renders the whole session unprojectable.
+        this.session.append('turn/end', { turn, reason: turnEnds ?? { kind: 'interrupted' } })
       } catch (error: unknown) {
         this.throwError(error)
       }

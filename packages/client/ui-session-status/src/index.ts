@@ -2,7 +2,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionId, TurnEndReason } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import { SessionReadFollower } from './feed.ts'
 import type { SessionReadRecord } from './spec.ts'
@@ -46,7 +46,7 @@ export class SessionStatusService extends TypertRemoteService {
     // restored or forked log reaches no listener, so it raises none either.
     this.ctx.on('session/event', (session, event) => {
       if (event.type !== 'turn/end') return
-      this.complete(session.id, event.data.turn, event.data.reason.kind === 'error')
+      this.complete(session.id, event.data.turn, (event.data.reason as TurnEndReason | null)?.kind === 'error')
     })
   }
 

@@ -1,7 +1,7 @@
 /** Constant-size continuation eligibility over the complete durable Session. */
 import type {} from './types.ts'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
-import type { SessionSeq } from '@deepseek-ai/dsh-session/types'
+import type { SessionSeq, TurnEndReason } from '@deepseek-ai/dsh-session/types'
 import { brandNumber } from '@deepseek-ai/dsh-brand'
 import { z } from 'zod'
 
@@ -43,7 +43,10 @@ export const continuationProjectionDefinition = {
       case 'assistant/attempt':
         return state.failedAttempt ? state : { ...state, failedAttempt: true }
       case 'turn/end': {
-        const ending = event.data.reason.kind === 'error' && CONTINUABLE_FAILURES.has(event.data.reason.error.code)
+        // A turn may be stored without a readable ending when it was cancelled
+        // with a foreign cause; such a turn is never continuable.
+        const reason = event.data.reason as TurnEndReason | null
+        const ending = reason?.kind === 'error' && CONTINUABLE_FAILURES.has(reason.error.code)
           && state.admitted && state.failedAttempt ? event.seq : null
         return ending === null ? EMPTY : { ...EMPTY, ending }
       }

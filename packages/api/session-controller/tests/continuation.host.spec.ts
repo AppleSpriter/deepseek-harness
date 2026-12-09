@@ -37,6 +37,13 @@ it.each<TurnEndReason>([
   expect(definition.wire.view(fold(events(reason)))).toBeNull()
 })
 
+it('ignores a turn ending stored without a reason instead of throwing', () => {
+  const base = events(failed('SERVER'))
+  const unreadable = { ...base.at(-1)!, data: { turn: 1, reason: null } } as unknown as SessionEvent
+  expect(definition.wire.view(fold([...base.slice(0, -1), unreadable]))).toBeNull()
+  expect(definition.apply(definition.init(), unreadable)).toBe(definition.init())
+})
+
 it('requires admitted human input and a failed settlement in the last step', () => {
   const base = events(failed('TIMEOUT'))
   expect(fold(base.filter(event => event.type !== 'user/message')).ending).toBeNull()

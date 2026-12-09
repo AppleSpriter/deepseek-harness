@@ -142,6 +142,11 @@ describe('session-query semantic extraction', () => {
     for (const [reason, text] of reasons) {
       expect(extractSessionEventText({ type: 'turn/end', seq: SessionSeq(0), time: 1, data: { turn: 1, reason } })).toBe(text)
     }
+    // A turn cancelled with a foreign cause can be stored without a reason; it
+    // stays non-searchable instead of failing the whole extraction.
+    expect(extractSessionEventText({
+      type: 'turn/end', seq: SessionSeq(0), time: 1, data: { turn: 1, reason: null as never },
+    })).toBe('')
     const structural: SessionEvent[] = [
       { type: 'turn/start', seq: SessionSeq(0), time: 1, data: { turn: 1 } },
       { type: 'step/start', seq: SessionSeq(1), time: 1, data: { turn: 1, step: 1 } },

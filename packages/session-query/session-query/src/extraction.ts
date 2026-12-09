@@ -1,6 +1,6 @@
 /** First-party semantic text extraction for session-query consumers. */
 
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 // Type-only: includes the first-party todo event consumed below.
 import type {} from '@deepseek-ai/dsh-tool-todo'
 
@@ -44,6 +44,9 @@ export function extractSessionEventText(event: SessionEvent): string {
 }
 
 function turnEndText(reason: SessionEvent<'turn/end'>['data']['reason']): string {
+  // Older logs can carry a turn ending without a reason (a cancelled turn
+  // whose cause was not an AgentCancelCause). It contributes no text.
+  if ((reason as TurnEndReason | null) === null) return ''
   switch (reason.kind) {
     case 'error':
       return joinText(['error', reason.error.message])

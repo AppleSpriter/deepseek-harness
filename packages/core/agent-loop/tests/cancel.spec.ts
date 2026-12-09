@@ -159,6 +159,39 @@ describe('Agent.cancel()', () => {
     expect(endings).toEqual([{ kind: 'aborted', reason: { kind: 'user' } }, { kind: 'completed' }])
   })
 
+  it('normalizes a foreign abort reason instead of stranding the turn ending', async () => {
+    const adapter = new MockAdapter([textResponse('next turn')])
+    const ctx = await harness(adapter)
+    try {
+      const agent = await ctx.agentLoop.create(brandString<SessionId>('cancel-foreign-cause'), { provider: 'mock', model: 'mock' })
+      const errors: unknown[] = []
+      ctx.on('agent/error', ({ error }) => { errors.push(error) })
+      ctx.on('agent/request', ({ turn }, next) => {
+        // A plugin host can call cancel() with a bare reason string, bypassing
+        // the AgentCancelCause contract. The turn must still close with a
+        // well-formed ending instead of persisting `reason: null`.
+        if (turn === 1) agent.cancel('InfoFlow turn timed out' as unknown as AgentCancelCause)
+        return next()
+      })
+
+      send(agent, 'cancel this turn')
+      await agent.whenIdle()
+      send(agent, 'continue')
+      await agent.whenIdle()
+
+      const endings = agent.session.snapshotEvents()
+        .flatMap(event => event.type === 'turn/end' ? [event.data.reason] : [])
+      expect(errors).toEqual([])
+      expect(endings).toEqual([
+        { kind: 'aborted', reason: { kind: 'hook', reason: 'InfoFlow turn timed out' } },
+        { kind: 'completed' },
+      ])
+      expect(adapter.requests.length).toBe(1)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('cancel() on an idle agent with nothing queued is a no-op; the next prompt runs (F2 leak guard)', async () => {
     const adapter = new MockAdapter([textResponse('reply')])
     const ctx = await harness(adapter)

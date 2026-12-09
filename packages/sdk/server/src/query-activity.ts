@@ -5,6 +5,7 @@ import { extractTextContent } from '@deepseek-ai/dsh-llm/message'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { GoalView } from '@deepseek-ai/dsh-goal'
+import type { TurnEndReason } from '@deepseek-ai/dsh-session'
 import type { CommandExecution, JsonRpcTransportPeer } from '@deepseek-ai/dsh-sdk-protocol'
 
 /** One command's SDK completion observer; its listeners end at completion, rejection, or shutdown. */
@@ -67,7 +68,9 @@ export class QueryActivity {
         if (event.type === 'assistant/message') {
           this.response = extractTextContent(event.data.message.content)
         }
-        if (event.type === 'turn/end') this.turnReason = event.data.reason.kind
+        // Persisted logs can carry a turn ending without a reason; never report
+        // an unreadable ending as a successful one.
+        if (event.type === 'turn/end') this.turnReason = (event.data.reason as TurnEndReason | null)?.kind ?? 'interrupted'
       }
       this.check()
     }))

@@ -6,7 +6,7 @@
 
 import type { MessageId } from '@deepseek-ai/dsh-llm'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
-import type { Session, SessionEvent, SessionEventMap, UserMessage } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionEventMap, TurnEndReason, UserMessage } from '@deepseek-ai/dsh-session'
 import type {
   AgentEventDispatch,
   Inbox as InboxContract,
@@ -108,7 +108,7 @@ export const inboxProjectionDefinition = {
       case 'turn/end': {
         const { pending, interrupted } = state.claim
         if (pending.length === 0 && interrupted.length === 0) return state
-        return { ...state, claim: { pending: [], interrupted: event.data.reason.kind === 'interrupted' ? pending : [] } }
+        return { ...state, claim: { pending: [], interrupted: (event.data.reason as TurnEndReason | null)?.kind === 'interrupted' ? pending : [] } }
       }
       case 'session/end-seed': {
         // A fork inherits its parent's queue, never a claim the parent's turn left unopened.

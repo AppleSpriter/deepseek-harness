@@ -22,6 +22,7 @@ import {
   type SessionEvent,
   type SessionSeq as SessionSeqType,
   type SessionSeqCursor,
+  type TurnEndReason,
 } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
@@ -292,7 +293,8 @@ function severityOf(event: SessionEvent): SessionTelemetrySeverity {
     case 'tool/result':
       return event.data.message.isError === true ? 'error' : 'info'
     case 'turn/end':
-      return event.data.reason.kind === 'error' ? 'error' : 'info'
+      // A persisted ending can be missing its reason; treat it as informational.
+      return (event.data.reason as TurnEndReason | null)?.kind === 'error' ? 'error' : 'info'
     default:
       // Merge-extensible fall-through (no assertNever): event types this coordinator
       // does not depend on — including plugin-merged ones it never heard of —
